@@ -3,5 +3,6 @@
    <LangVersion>preview</LangVersion>
    <GenerateDocumentationFile>false</GenerateDocumentationFile>
    <CopyDocumentationFilesFromPackages>false</CopyDocumentationFilesFromPackages>
+   <NoWarn>$(NoWarn);WFO1000</NoWarn>
  </PropertyGroup>
 </Project>

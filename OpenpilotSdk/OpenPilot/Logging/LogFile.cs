@@ -39,31 +39,58 @@ namespace OpenpilotSdk.OpenPilot.Logging
                     }
                     lastTime = test;
 
-                    if (reader.which == Event.WHICH.GpsLocation)
+                    if (reader.which == Event.WHICH.GpsLocation || reader.which == Event.WHICH.GpsLocationExternal)
                     {
-                        
-                        if (reader.Valid && reader.GpsLocation.HasFix && reader.GpsLocation.Latitude != 0 &&
-                            reader.GpsLocation.Longitude != 0 &&
-                            (double)reader.GpsLocation.HorizontalAccuracy < 1)
+                        try
                         {
+                            var gps = reader.which == Event.WHICH.GpsLocation ? reader.GpsLocation : reader.GpsLocationExternal;
+                            if (!reader.Valid)
+                            {
+                                return;
+                            }
+
+                            var lat = gps.Latitude;
+                            var lon = gps.Longitude;
+                            var hasFix = gps.HasFix;
+                            var accuracy = gps.HorizontalAccuracy;
+
+                            if (lat == 0 || lon == 0)
+                            {
+                                return;
+                            }
+
+                            var normalizedAccuracy = (double)accuracy;
+                            if (double.IsNaN(normalizedAccuracy) || double.IsInfinity(normalizedAccuracy))
+                            {
+                                normalizedAccuracy = 1000;
+                            }
+
+                            if (!hasFix && normalizedAccuracy > 100)
+                            {
+                                return;
+                            }
+
                             DateTime utcDate =
                                 new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)
-                                    .AddSeconds((double)reader.GpsLocation.UnixTimestampMillis / 1000);
+                                    .AddSeconds((double)gps.UnixTimestampMillis / 1000);
 
                             uint satelliteCount = 0;
-                            if (reader.GpsLocation.SatelliteCount > 0)
+                            if (gps.SatelliteCount > 0)
                             {
-                                satelliteCount = (uint)reader.GpsLocation.SatelliteCount;
-
+                                satelliteCount = (uint)gps.SatelliteCount;
                             }
 
                             var waypoint = new GpxWaypoint(
-                                new GpxLongitude(Math.Round(reader.GpsLocation.Longitude, 7)),
-                                new GpxLatitude(Math.Round(reader.GpsLocation.Latitude, 7)),
-                                Math.Round(reader.GpsLocation.Altitude), utcDate, null, null, null, null,
-                                null, reader.GpsLocation.Source.ToString(), ImmutableArray<GpxWebLink>.Empty, null, null, null, satelliteCount, null, null, null,
+                                new GpxLongitude(Math.Round(lon, 7)),
+                                new GpxLatitude(Math.Round(lat, 7)),
+                                Math.Round(gps.Altitude), utcDate, null, null, null, null,
+                                null, gps.Source.ToString(), ImmutableArray<GpxWebLink>.Empty, null, null, null, satelliteCount, null, null, null,
                                 null, null, null);
                             waypoints.Add(waypoint);
+                        }
+                        catch (Exception)
+                        {
+                            // Ignore malformed GPS entries rather than failing the whole export.
                         }
                     }
                 };
