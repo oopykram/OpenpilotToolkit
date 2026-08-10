@@ -32,10 +32,9 @@ namespace OpenpilotToolkit
             Application.SetCompatibleTextRenderingDefault(false);
 
             var splashForm = new SplashScreen();
-            Task.Run(() =>
-            {
-                splashForm.ShowDialog();
-            });
+            splashForm.Show();
+            splashForm.Activate();
+            splashForm.Refresh();
             
             var exitCode = CefSharp.BrowserSubprocess.SelfHost.Main(args);
 

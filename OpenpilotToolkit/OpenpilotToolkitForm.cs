@@ -45,6 +45,7 @@ using LiveChartsCore.SkiaSharpView.Painting.Effects;
 using LiveChartsCore.SkiaSharpView.SKCharts;
 using LiveChartsCore.SkiaSharpView.VisualElements;
 using OpenpilotToolkit.Controls.Wizards;
+using Serilog;
 using SkiaSharp;
 using Color = System.Drawing.Color;
 using Exception = System.Exception;
@@ -901,10 +902,31 @@ namespace OpenpilotToolkit
 
                         exportTasks.Add(Task.Run(async () =>
                         {
-                            var fileName = Path.Combine(exportFolder, route + ".gpx");
-                            var gpxFile = await openpilotDevice.GenerateGpxFileAsync(route, progress);
-                            var gpxString = gpxFile.BuildString(new GpxWriterSettings());
-                            await File.WriteAllTextAsync(fileName, gpxString);
+                            try
+                            {
+                                if (string.IsNullOrWhiteSpace(exportFolder))
+                                {
+                                    exportFolder = AppContext.BaseDirectory;
+                                }
+
+                                Directory.CreateDirectory(exportFolder);
+
+                                var fileName = Path.Combine(exportFolder, route + ".gpx");
+                                var gpxFile = await openpilotDevice.GenerateGpxFileAsync(route, progress);
+                                var gpxString = gpxFile.BuildString(new GpxWriterSettings());
+                                await File.WriteAllTextAsync(fileName, gpxString);
+                            }
+                            catch (Exception ex)
+                            {
+                                Log.Error(ex, "Failed to export GPX for route {Route}", route);
+                                if (!IsDisposed)
+                                {
+                                    BeginInvoke(new MethodInvoker(() =>
+                                    {
+                                        ToolkitMessageDialog.ShowDialog($"GPX export failed for {route}: {ex.Message}", this);
+                                    }));
+                                }
+                            }
                         }));
                     }
                 }
